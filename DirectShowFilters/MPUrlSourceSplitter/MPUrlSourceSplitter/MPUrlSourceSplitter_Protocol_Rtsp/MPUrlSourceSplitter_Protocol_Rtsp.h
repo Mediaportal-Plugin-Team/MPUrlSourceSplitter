@@ -165,7 +165,7 @@ protected:
   // holds receive data timeout
   unsigned int receiveDataTimeout;
 
-  // stream time and end stream time
+  // stream time
   int64_t streamTime;
 
   // mutex for locking access to file, buffer, ...
