@@ -22,8 +22,8 @@
 
 #include "BoxCollection.h"
 
-CBoxCollection::CBoxCollection(void)
-  : CKeyedCollection()
+CBoxCollection::CBoxCollection(HRESULT *result)
+  : CKeyedCollection(result)
 {
 }
 

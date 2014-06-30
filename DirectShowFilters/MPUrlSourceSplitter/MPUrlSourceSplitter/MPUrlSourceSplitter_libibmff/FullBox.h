@@ -30,12 +30,11 @@
 #define FULL_BOX_HEADER_LENGTH                                                BOX_HEADER_LENGTH + FULL_BOX_DATA_SIZE
 #define FULL_BOX_HEADER_LENGTH_SIZE64                                         BOX_HEADER_LENGTH_SIZE64 + FULL_BOX_DATA_SIZE
 
-class CFullBox :
-  public CBox
+class CFullBox : public CBox
 {
 public:
   // initializes a new instance of CFullBox class
-  CFullBox(void);
+  CFullBox(HRESULT *result);
 
   // destructor
   virtual ~CFullBox(void);
@@ -46,9 +45,9 @@ public:
   // @return : version of this format of the box
   virtual uint8_t GetVersion(void);
 
-  // gets map of flags
-  // @return : map of flags
-  virtual uint32_t GetFlags(void);
+  // gets map of box flags (flags in box, they are differerent from flags from CBox class)
+  // @return : map of box flags
+  virtual uint32_t GetBoxFlags(void);
 
   // gets whole box into buffer (buffer must be allocated before)
   // @param buffer : the buffer for box data
@@ -62,9 +61,9 @@ public:
   // @param version : version of this format of the box to set
   virtual void SetVersion(uint8_t version);
 
-  // sets map of flags
-  // @param flags : map of flags to set
-  virtual void SetFlags(uint32_t flags);
+  // sets map of box flags (flags in box, they are differerent from flags from CBox class)
+  // @param flags : map of box flags to set
+  virtual void SetBoxFlags(uint32_t flags);
 
   /* other methods */
 
@@ -82,8 +81,8 @@ public:
 protected:
   // stores version of this format of the box
   uint8_t version;
-  // stores map of flags (used only lower 24 bits)
-  uint32_t flags;
+  // stores map of box flags (used only lower 24 bits)
+  uint32_t boxFlags;
 
   // gets whole box size
   // method is called to determine whole box size for storing box into buffer
