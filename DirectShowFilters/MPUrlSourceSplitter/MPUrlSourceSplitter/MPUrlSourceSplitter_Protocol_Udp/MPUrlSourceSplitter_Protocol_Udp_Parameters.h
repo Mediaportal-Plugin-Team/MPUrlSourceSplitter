@@ -24,8 +24,13 @@
 #define __MP_URL_SOURCE_SPLITTER_PROTOCOL_UDP_PARAMETERS_DEFINED
 
 #define PARAMETER_NAME_UDP_RECEIVE_DATA_TIMEOUT                       L"UdpReceiveDataTimeout"
+// specify check interval for incoming data
+#define PARAMETER_NAME_UDP_RECEIVE_DATA_CHECK_INTERVAL                L"UdpReceiveDataCheckInterval"
 
 // we should get data in two seconds
 #define UDP_RECEIVE_DATA_TIMEOUT_DEFAULT                              2000
+
+// we check if we are receiving data each 500 ms
+#define UDP_RECEIVE_DATA_CHECK_INTERVAL_DEFAULT                       500
 
 #endif
