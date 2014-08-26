@@ -37,14 +37,14 @@ public:
 
   /* get methods */
 
-  // gets the stream position where this packet starts
-  // @return : the stream position where this packet starts
+  // gets the stream position where this stream fragment starts
+  // @return : the stream position where this stream fragment starts
   int64_t GetStart(void);
 
   /* set methods */
 
-  // sets the stream position where this packet starts
-  // @param position : the stream position where this packet starts
+  // sets the stream position where this stream fragment starts
+  // @param position : the stream position where this stream fragment starts
   void SetStart(int64_t position);
 
   /* other methods */
