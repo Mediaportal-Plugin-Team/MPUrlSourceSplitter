@@ -23,10 +23,10 @@
 #ifndef __INDEXED_MSHS_STREAM_FRAGMENT_COLLECTION_DEFINED
 #define __INDEXED_MSHS_STREAM_FRAGMENT_COLLECTION_DEFINED
 
-#include "IndexedCacheFileItemCollection.h"
+#include "IndexedStreamFragmentCollection.h"
 #include "IndexedMshsStreamFragment.h"
 
-class CIndexedMshsStreamFragmentCollection : public CIndexedCacheFileItemCollection
+class CIndexedMshsStreamFragmentCollection : public CIndexedStreamFragmentCollection
 {
 public:
   CIndexedMshsStreamFragmentCollection(HRESULT *result);
