@@ -46,12 +46,6 @@ public:
   // @return : payload size
   virtual uint64_t GetPayloadSize(void);
 
-  // gets whole box into buffer (buffer must be allocated before)
-  // @param buffer : the buffer for box data
-  // @param length : the length of buffer for data
-  // @return : true if all data were successfully stored into buffer, false otherwise
-  virtual bool GetBox(uint8_t *buffer, uint32_t length);
-
   // gets time of creation of dump box
   // @return : time of creation of dump box
   virtual SYSTEMTIME GetTime(void);
@@ -112,8 +106,8 @@ protected:
   // @param length : the length of data in buffer
   // @param processAdditionalBoxes : specifies if additional boxes have to be processed
   // @param checkType : specifies if check for type is allowed
-  // @return : true if parsed successfully, false otherwise
-  virtual bool ParseInternal(const unsigned char *buffer, uint32_t length, bool processAdditionalBoxes, bool checkType);
+  // @return : number of bytes read from buffer, 0 if error
+  virtual unsigned int ParseInternal(const unsigned char *buffer, uint32_t length, bool processAdditionalBoxes, bool checkType);
 };
 
 #endif
