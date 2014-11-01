@@ -77,8 +77,6 @@ HRESULT CMediaPlaylistV01::ParseTagsAndPlaylistItemsInternal(void)
     // EXT-X-STREAM-INF - playlist item tag, indicates that the next URI in the playlist file identifies another playlist file
     // EXT-X-DISCONTINUITY - playlist item tag, indicates that the media file following it has different characteristics than the one that preceded it
 
-    // for master playlist we need to check EXT-X-STREAM-INF tags in playlist items and create groups of same streams
-
     CMediaSequenceTag *mediaSequenceTag = this->tags->GetMediaSequence();
     unsigned int mediaSequence = (mediaSequenceTag != NULL) ? mediaSequenceTag->GetSequenceNumber() : MEDIA_SEQUENCE_ID_DEFAULT;
 
