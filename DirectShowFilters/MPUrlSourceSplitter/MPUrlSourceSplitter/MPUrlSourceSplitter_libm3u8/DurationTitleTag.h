@@ -42,8 +42,8 @@ public:
 
   /* get methods */
 
-  // gets duration in seconds
-  // @return : duration in seconds
+  // gets duration in ms
+  // @return : duration in ms
   unsigned int GetDuration(void);
 
   // gets title
@@ -80,7 +80,7 @@ public:
 
 protected:
 
-  // holds duration in seconds
+  // holds duration in ms
   unsigned int duration;
   // holds title
   wchar_t *title;

@@ -138,6 +138,11 @@ bool CDurationTitleTag::ParseTag(void)
           result &= (this->duration != DECIMAL_INTEGER_NOT_SPECIFIED);
         }
 
+        if (result)
+        {
+          this->duration *= 1000;
+        }
+
         FREE_MEM(durationValue);
       }
 
