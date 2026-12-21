@@ -1,7 +1,7 @@
 Steps to take to release a new version
 1: increase version in ..\MPUrlSourceSplitter\MPUrlSourceSplitter\Version.h
-2: do a release Win32 build of the "MP Url Source Splitter" folder in the Filters.sln
-4: do a release x64 build of the "MP Url Source Splitter" folder in the Filters.sln
+2: do a release Win32 build
+4: do a release x64 build
 5: Edit the MediaPortalIptvFilterAndUrlSourceSplitter.xmp2 (set version to same as in version.h, fill changelog, set releasedate to today)
 6: save and build
 7: delete MPUrlSourceSplitter.log
