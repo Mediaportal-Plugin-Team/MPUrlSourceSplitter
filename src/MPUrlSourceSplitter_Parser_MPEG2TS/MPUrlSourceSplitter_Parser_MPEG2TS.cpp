@@ -1907,7 +1907,20 @@ unsigned int WINAPI CMPUrlSourceSplitter_Parser_Mpeg2TS::ReceiveDataWorker(LPVOI
 
       HRESULT res = caller->protocolHoster->QueryStreamProgress(streamProgress);
 
-      if ((res == VFW_S_ESTIMATED) || FAILED(res))
+      if ((res == VFW_S_ESTIMATED) && (streamProgress->GetTotalLength() > 1) && (caller->streamLength != 0))
+      {
+        // protocol provides its own (better) estimate of total length, use it
+        // keep estimate always ahead of current position
+
+        int64_t estimatedLength = max(streamProgress->GetTotalLength(), caller->GetBytePosition() + 1);
+
+        if (estimatedLength != caller->streamLength)
+        {
+          caller->streamLength = estimatedLength;
+          caller->logger->Log(LOGGER_VERBOSE, L"%s: %s: setting guess total length (from protocol): %lld", PARSER_IMPLEMENTATION_NAME, METHOD_RECEIVE_DATA_WORKER_NAME, caller->streamLength);
+        }
+      }
+      else if ((res == VFW_S_ESTIMATED) || FAILED(res))
       {
         if (caller->streamLength == 0)
         {

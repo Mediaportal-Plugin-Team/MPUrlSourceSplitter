@@ -966,11 +966,50 @@ HRESULT CMPUrlSourceSplitter_Protocol_M3u8::ReceiveData(CStreamPackage *streamPa
         this->streamLength = MINIMUM_RECEIVED_DATA_FOR_SPLITTER;
         this->logger->Log(LOGGER_VERBOSE, L"%s: %s: setting guess total length: %lld", PROTOCOL_IMPLEMENTATION_NAME, METHOD_RECEIVE_DATA_NAME, this->streamLength);
       }
-      else if ((this->GetBytePosition() > (this->streamLength * 3 / 4)))
+      else
       {
-        // it is time to adjust stream length, we are approaching to end but still we don't know total length
-        this->streamLength = this->GetBytePosition() * 2;
-        this->logger->Log(LOGGER_VERBOSE, L"%s: %s: setting guess total length: %lld", PROTOCOL_IMPLEMENTATION_NAME, METHOD_RECEIVE_DATA_NAME, this->streamLength);
+        int64_t bytePosition = this->GetBytePosition();
+        int64_t estimatedLength = 0;
+
+        if ((!this->IsLiveStream()) && (bytePosition > 0))
+        {
+          // video on demand: estimate total length from downloaded bytes and playlist durations
+          // estimated total = downloaded bytes * (total duration / duration of downloaded fragments)
+          unsigned int first = this->streamFragments->GetStartSearchingIndex();
+          unsigned int count = this->streamFragments->GetSearchCount();
+          CM3u8StreamFragment *firstFragment = (count != 0) ? this->streamFragments->GetItem(first) : NULL;
+          CM3u8StreamFragment *lastFragment = (count != 0) ? this->streamFragments->GetItem(first + count - 1) : NULL;
+          CM3u8StreamFragment *lastPlaylistFragment = (this->streamFragments->Count() != 0) ? this->streamFragments->GetItem(this->streamFragments->Count() - 1) : NULL;
+
+          if ((firstFragment != NULL) && (lastFragment != NULL) && (lastPlaylistFragment != NULL))
+          {
+            int64_t downloadedDuration = lastFragment->GetFragmentTimestamp() + (int64_t)lastFragment->GetDuration() - firstFragment->GetFragmentTimestamp();
+            int64_t totalDuration = lastPlaylistFragment->GetFragmentTimestamp() + (int64_t)lastPlaylistFragment->GetDuration() - firstFragment->GetFragmentTimestamp();
+
+            if ((downloadedDuration > 0) && (totalDuration >= downloadedDuration))
+            {
+              estimatedLength = (int64_t)((double)bytePosition * (double)totalDuration / (double)downloadedDuration);
+            }
+          }
+        }
+
+        if (estimatedLength > 0)
+        {
+          // keep estimate always ahead of current position
+          estimatedLength = max(estimatedLength, bytePosition + 1);
+
+          if (estimatedLength != this->streamLength)
+          {
+            this->streamLength = estimatedLength;
+            this->logger->Log(LOGGER_VERBOSE, L"%s: %s: setting guess total length (duration based): %lld", PROTOCOL_IMPLEMENTATION_NAME, METHOD_RECEIVE_DATA_NAME, this->streamLength);
+          }
+        }
+        else if (bytePosition > (this->streamLength * 3 / 4))
+        {
+          // it is time to adjust stream length, we are approaching to end but still we don't know total length
+          this->streamLength = bytePosition * 2;
+          this->logger->Log(LOGGER_VERBOSE, L"%s: %s: setting guess total length: %lld", PROTOCOL_IMPLEMENTATION_NAME, METHOD_RECEIVE_DATA_NAME, this->streamLength);
+        }
       }
     }
 
