@@ -51,6 +51,7 @@ CMPUrlSourceSplitterOutputPin::CMPUrlSourceSplitterOutputPin(LPCWSTR pName, CBas
   this->demuxerId = DEMUXER_ID_UNSPECIFIED;
   this->streamPid = STREAM_PID_UNSPECIFIED;
   this->flushing = false;
+  this->pendingCommand = 0;
   this->mediaTypeToSend = NULL;
   this->mediaTypeSubType = GUID_NULL;
   this->outputPinDataLength = 0;
@@ -285,6 +286,8 @@ HRESULT CMPUrlSourceSplitterOutputPin::Active()
 
   if (this->IsConnected())
   {
+    // drop any stale play/pause request
+    InterlockedExchange(&this->pendingCommand, 0);
     result = CAMThread::Create() ? result : E_FAIL;
   }
 
@@ -299,6 +302,7 @@ HRESULT CMPUrlSourceSplitterOutputPin::Inactive()
   CAutoLock cAutoLock(m_pLock);
   HRESULT result = S_OK;
 
+  InterlockedExchange(&this->pendingCommand, 0);
   CAMThread::CallWorker(CMD_EXIT);
   CAMThread::Close();
 
@@ -318,6 +322,8 @@ HRESULT CMPUrlSourceSplitterOutputPin::DeliverBeginFlush()
 
   this->flushing = true;
   result = this->IsConnected() ? this->GetConnected()->BeginFlush() : S_OK;
+  // flush overrides any not yet processed play/pause request
+  InterlockedExchange(&this->pendingCommand, 0);
   CAMThread::CallWorker(CMD_BEGIN_FLUSH);
 
   uint64_t flushedDataLength = 0;
@@ -346,6 +352,7 @@ HRESULT CMPUrlSourceSplitterOutputPin::DeliverEndFlush()
 {
   HRESULT result = S_OK;
 
+  InterlockedExchange(&this->pendingCommand, 0);
   CAMThread::CallWorker(CMD_END_FLUSH);
   result = this->IsConnected() ? this->GetConnected()->EndFlush() : S_OK;
   this->flushing = false;
@@ -458,13 +465,23 @@ bool CMPUrlSourceSplitterOutputPin::SetNewMediaTypes(CMediaTypeCollection *media
 
 HRESULT CMPUrlSourceSplitterOutputPin::DeliverPlay()
 {
-  CAMThread::CallWorker(CMD_PLAY);
+  // don't use CAMThread::CallWorker(), it waits for worker thread, which can be blocked in Deliver() until graph is running
+  // (caller is filter thread, which is waited by filter Run() method => deadlock)
+  // the command is processed by worker thread as soon as it returns from Deliver()
+  if (this->ThreadExists())
+  {
+    InterlockedExchange(&this->pendingCommand, (LONG)CMD_PLAY);
+  }
   return S_OK;
 }
 
 HRESULT CMPUrlSourceSplitterOutputPin::DeliverPause()
 {
-  CAMThread::CallWorker(CMD_PAUSE);
+  // see DeliverPlay()
+  if (this->ThreadExists())
+  {
+    InterlockedExchange(&this->pendingCommand, (LONG)CMD_PAUSE);
+  }
   return S_OK;
 }
 
@@ -484,6 +501,23 @@ bool CMPUrlSourceSplitterOutputPin::IsEndOfStream(void)
 }
 
 /* protected methods */
+
+void CMPUrlSourceSplitterOutputPin::PlayInitialize(void)
+{
+  // just check dumping data flag in filter configuration
+
+  this->flags &= ~MP_URL_SOURCE_SPLITTER_OUTPUT_PIN_FLAG_DUMP_DATA;
+  this->flags |= (this->parameters->GetValueBool(PARAMETER_NAME_DUMP_OUTPUT_PIN_DATA, true, PARAMETER_NAME_DUMP_OUTPUT_PIN_DATA_DEFAULT)) ? MP_URL_SOURCE_SPLITTER_OUTPUT_PIN_FLAG_DUMP_DATA : MP_URL_SOURCE_SPLITTER_OUTPUT_PIN_FLAG_NONE;
+
+  if (this->IsSetFlags(MP_URL_SOURCE_SPLITTER_OUTPUT_PIN_FLAG_DUMP_DATA))
+  {
+    wchar_t *storeFilePath = this->GetDumpFile();
+    CHECK_CONDITION_NOT_NULL_EXECUTE(storeFilePath, this->dumpFile->SetDumpFile(storeFilePath));
+    FREE_MEM(storeFilePath);
+  }
+
+  this->mediaPacketProcessed = UINT_MAX;
+}
 
 DWORD CMPUrlSourceSplitterOutputPin::ThreadProc()
 {
@@ -521,19 +555,7 @@ DWORD CMPUrlSourceSplitterOutputPin::ThreadProc()
     if (cmd == CMD_PLAY)
     {
       // we receive CMD_PLAY command
-      // just check dumping data flag in filter configuration
-
-      this->flags &= ~MP_URL_SOURCE_SPLITTER_OUTPUT_PIN_FLAG_DUMP_DATA;
-      this->flags |= (this->parameters->GetValueBool(PARAMETER_NAME_DUMP_OUTPUT_PIN_DATA, true, PARAMETER_NAME_DUMP_OUTPUT_PIN_DATA_DEFAULT)) ? MP_URL_SOURCE_SPLITTER_OUTPUT_PIN_FLAG_DUMP_DATA : MP_URL_SOURCE_SPLITTER_OUTPUT_PIN_FLAG_NONE;
-
-      if (this->IsSetFlags(MP_URL_SOURCE_SPLITTER_OUTPUT_PIN_FLAG_DUMP_DATA))
-      {
-        wchar_t *storeFilePath = this->GetDumpFile();
-        CHECK_CONDITION_NOT_NULL_EXECUTE(storeFilePath, this->dumpFile->SetDumpFile(storeFilePath));
-        FREE_MEM(storeFilePath);
-      }
-
-      this->mediaPacketProcessed = UINT_MAX;
+      this->PlayInitialize();
     }
 
     if (cmd == CMD_EXIT)
@@ -552,6 +574,22 @@ DWORD CMPUrlSourceSplitterOutputPin::ThreadProc()
 
     while (!CheckRequest(&cmd))
     {
+      // process CMD_PLAY or CMD_PAUSE posted by DeliverPlay() / DeliverPause()
+      // it is checked here (after Deliver() returned), because worker thread can be blocked in Deliver() for a long time
+      LONG pending = InterlockedExchange(&this->pendingCommand, 0);
+
+      if ((pending == CMD_PLAY) || (pending == CMD_PAUSE))
+      {
+        this->logger->Log(LOGGER_INFO, METHOD_PIN_MESSAGE_FORMAT, MODULE_NAME, METHOD_THREAD_PROC_NAME, this->m_pName, (pending == CMD_PLAY) ? L"CMD_PLAY" : L"CMD_PAUSE");
+
+        cmd = (DWORD)pending;
+
+        if (cmd == CMD_PLAY)
+        {
+          this->PlayInitialize();
+        }
+      }
+
       sleepMode = SLEEP_MODE_LONG;
 
       if ((cmd == CMD_PLAY) && (this->IsConnected()))

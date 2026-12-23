@@ -217,6 +217,11 @@ protected:
   // specifies if flushing is active
   volatile bool flushing;
 
+  // holds pending CMD_PLAY or CMD_PAUSE command (0 if none), posted by DeliverPlay() / DeliverPause()
+  // the commands are not sent by CAMThread::CallWorker(), because worker thread can be blocked in Deliver() (downstream filter blocks in paused state)
+  // and caller (filter thread, which is waited by Run() holding the filter lock) would be blocked too (deadlock)
+  volatile LONG pendingCommand;
+
   // holds media type to send with next queued packet
   CMediaType *mediaTypeToSend;
 
@@ -241,6 +246,9 @@ protected:
   /* methods */
 
   virtual DWORD ThreadProc();
+
+  // prepares output pin for playing (called from worker thread when CMD_PLAY is received)
+  void PlayInitialize(void);
 
   // creates dump box for dump file
   // @return : dump box or NULL if error
