@@ -555,6 +555,11 @@ void CHttpCurlInstance::CurlDebug(curl_infotype type, const unsigned char *data,
                     // ranges are not supported
                     this->httpDownloadResponse->SetRangesSupported(false);
                   }
+                  else if (wcsncmp(first, L"bytes", 5) == 0)
+                  {
+                    // ranges are supported (needed when no range header was sent, so server doesn't answer with 206)
+                    this->httpDownloadResponse->SetRangesSupported(true);
+                  }
                 }
               }
             }
